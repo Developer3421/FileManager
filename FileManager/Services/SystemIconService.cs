@@ -50,16 +50,34 @@ public static class SystemIconService
     {
         try
         {
+            var ext = Path.GetExtension(path).ToLowerInvariant();
+            
+            // Files with custom icons should not be cached by extension
+            // .exe, .lnk, .ico, .url files have unique icons per file
+            bool hasCustomIcon = ext is ".exe" or ".lnk" or ".ico" or ".url" or ".msi" or ".scr";
+            
+            if (hasCustomIcon && !isDirectory)
+            {
+                // Get unique icon for this specific file
+                return GetIconFromShell(path, false, largeIcon);
+            }
+            
+            // Special folders have unique icons - don't cache them generically
+            if (isDirectory && IsSpecialFolder(path))
+            {
+                return GetIconFromShell(path, true, largeIcon);
+            }
+            
             // Create cache key based on extension for files, or "folder" for directories
             string cacheKey;
             if (isDirectory)
             {
-                cacheKey = "folder";
+                cacheKey = largeIcon ? "folder_large" : "folder_small";
             }
             else
             {
-                var ext = Path.GetExtension(path).ToLowerInvariant();
-                cacheKey = string.IsNullOrEmpty(ext) ? "noext" : ext;
+                var sizeKey = largeIcon ? "_large" : "_small";
+                cacheKey = (string.IsNullOrEmpty(ext) ? "noext" : ext) + sizeKey;
             }
             
             // Check cache
@@ -68,8 +86,16 @@ public static class SystemIconService
                 return cachedIcon;
             }
             
+            // For generic folder icon, use a temp path to avoid drive icon
+            string iconPath = path;
+            if (isDirectory)
+            {
+                // Use Windows folder to get standard folder icon
+                iconPath = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\Temp";
+            }
+            
             // Get icon from shell
-            var bitmap = GetIconFromShell(path, isDirectory, largeIcon);
+            var bitmap = GetIconFromShell(iconPath, isDirectory, largeIcon);
             
             // Cache it
             _iconCache.TryAdd(cacheKey, bitmap);
@@ -81,6 +107,48 @@ public static class SystemIconService
             System.Diagnostics.Debug.WriteLine($"Error getting icon: {ex.Message}");
             return null;
         }
+    }
+    
+    /// <summary>
+    /// Check if path is a special folder (Documents, Downloads, etc.)
+    /// </summary>
+    private static bool IsSpecialFolder(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        
+        var specialFolders = new[]
+        {
+            Environment.SpecialFolder.Desktop,
+            Environment.SpecialFolder.MyDocuments,
+            Environment.SpecialFolder.MyMusic,
+            Environment.SpecialFolder.MyPictures,
+            Environment.SpecialFolder.MyVideos,
+            Environment.SpecialFolder.UserProfile
+        };
+        
+        foreach (var folder in specialFolders)
+        {
+            try
+            {
+                var folderPath = Environment.GetFolderPath(folder);
+                if (!string.IsNullOrEmpty(folderPath) && 
+                    path.Equals(folderPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            catch { }
+        }
+        
+        // Check for Downloads folder
+        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var downloadsPath = Path.Combine(userProfile, "Downloads");
+        if (path.Equals(downloadsPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        
+        return false;
     }
     
     /// <summary>

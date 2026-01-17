@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Layout;
 using FileManager.Models;
 using FileManager.Services;
@@ -73,6 +74,8 @@ public partial class MainWindow : Window
         var upButton = this.FindControl<Button>("UpButton");
         var refreshButton = this.FindControl<Button>("RefreshButton");
         var addTabButton = this.FindControl<Button>("AddTabButton");
+        var listViewButton = this.FindControl<Button>("ListViewButton");
+        var gridViewButton = this.FindControl<Button>("GridViewButton");
         
         if (backButton != null)
             backButton.Click += (_, _) => { _viewModel.GoBack(); RefreshUI(); };
@@ -88,6 +91,38 @@ public partial class MainWindow : Window
         
         if (addTabButton != null)
             addTabButton.Click += (_, _) => { _viewModel.AddNewTab(); RefreshUI(); };
+        
+        // View toggle buttons
+        if (listViewButton != null)
+            listViewButton.Click += (_, _) => { SetViewMode(ViewMode.List); };
+        
+        if (gridViewButton != null)
+            gridViewButton.Click += (_, _) => { SetViewMode(ViewMode.Grid); };
+    }
+    
+    private void SetViewMode(ViewMode mode)
+    {
+        _viewModel.CurrentViewMode = mode;
+        UpdateViewModeButtons();
+        RefreshMainContent();
+    }
+    
+    private void UpdateViewModeButtons()
+    {
+        var listViewButton = this.FindControl<Button>("ListViewButton");
+        var gridViewButton = this.FindControl<Button>("GridViewButton");
+        
+        if (listViewButton != null)
+        {
+            listViewButton.Classes.Clear();
+            listViewButton.Classes.Add(_viewModel.IsListView ? "accent-button" : "toolbar-button");
+        }
+        
+        if (gridViewButton != null)
+        {
+            gridViewButton.Classes.Clear();
+            gridViewButton.Classes.Add(_viewModel.IsGridView ? "accent-button" : "toolbar-button");
+        }
     }
     
     private void SetupEventHandlers()
@@ -121,6 +156,7 @@ public partial class MainWindow : Window
         RefreshMainContent();
         RefreshStatusBar();
         UpdateNavigationButtons();
+        UpdateViewModeButtons();
     }
     
     private void RefreshTabs()
@@ -156,16 +192,63 @@ public partial class MainWindow : Window
         
         var grid = new Grid
         {
-            ColumnDefinitions = ColumnDefinitions.Parse("*,Auto")
+            ColumnDefinitions = ColumnDefinitions.Parse("Auto,*,Auto")
         };
+        
+        // Add folder/PC icon
+        Control iconControl;
+        if (string.IsNullOrEmpty(tab.Path))
+        {
+            // This PC icon
+            iconControl = new PathIcon
+            {
+                Data = Geometry.Parse("M4,6H20V16H4M20,18A2,2 0 0,0 22,16V6C22,4.89 21.1,4 20,4H4C2.89,4 2,4.89 2,6V16A2,2 0 0,0 4,18H0V20H24V18H20Z"),
+                Width = 14,
+                Height = 14,
+                Foreground = this.FindResource("AccentPurpleBrush") as IBrush,
+                Margin = new Thickness(0, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+        else
+        {
+            // Get system icon for the folder
+            var folderIcon = SystemIconService.GetIcon(tab.Path, true, false);
+            if (folderIcon != null)
+            {
+                iconControl = new Image
+                {
+                    Source = folderIcon,
+                    Width = 14,
+                    Height = 14,
+                    Margin = new Thickness(0, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+            }
+            else
+            {
+                // Fallback folder icon
+                iconControl = new PathIcon
+                {
+                    Data = Geometry.Parse("M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z"),
+                    Width = 14,
+                    Height = 14,
+                    Foreground = this.FindResource("AccentOrangeBrush") as IBrush,
+                    Margin = new Thickness(0, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+            }
+        }
+        Grid.SetColumn(iconControl, 0);
         
         var titleBlock = new TextBlock
         {
             Text = tab.Title,
-            MaxWidth = 160
+            MaxWidth = 140,
+            VerticalAlignment = VerticalAlignment.Center
         };
         titleBlock.Classes.Add("tab-title");
-        Grid.SetColumn(titleBlock, 0);
+        Grid.SetColumn(titleBlock, 1);
         
         var closeButton = new Button();
         closeButton.Classes.Add("tab-close");
@@ -178,8 +261,9 @@ public partial class MainWindow : Window
             Foreground = this.FindResource("AppTextMutedBrush") as IBrush
         };
         closeButton.Click += (_, _) => { _viewModel.CloseTab(tab); RefreshUI(); };
-        Grid.SetColumn(closeButton, 1);
+        Grid.SetColumn(closeButton, 2);
         
+        grid.Children.Add(iconControl);
         grid.Children.Add(titleBlock);
         grid.Children.Add(closeButton);
         
@@ -378,35 +462,51 @@ public partial class MainWindow : Window
         
         var stack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         
-        var iconData = item.IconType switch
+        // Use system icons for special folders (they have unique Windows icons)
+        var systemIcon = SystemIconService.GetIcon(item.Path, true, false);
+        if (systemIcon != null)
         {
-            "Desktop" => "M21,14V4H3V14H21M21,2A2,2 0 0,1 23,4V16A2,2 0 0,1 21,18H14L16,21V22H8V21L10,18H3A2,2 0 0,1 1,16V4A2,2 0 0,1 3,2H21Z",
-            "Downloads" => "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z",
-            "Documents" => "M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z",
-            "Pictures" => "M19,19H5V5H19M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M13.96,12.29L11.21,15.83L9.25,13.47L6.5,17H17.5L13.96,12.29Z",
-            "Music" => "M21,3V15.5A3.5,3.5 0 0,1 17.5,19A3.5,3.5 0 0,1 14,15.5A3.5,3.5 0 0,1 17.5,12C18.04,12 18.55,12.12 19,12.34V6.47L9,8.6V17.5A3.5,3.5 0 0,1 5.5,21A3.5,3.5 0 0,1 2,17.5A3.5,3.5 0 0,1 5.5,14C6.04,14 6.55,14.12 7,14.34V6L21,3Z",
-            "Videos" => "M18,4L20,8H17L15,4H13L15,8H12L10,4H8L10,8H7L5,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V4H18Z",
-            _ => "M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z"
-        };
-        
-        var iconColor = item.IconType switch
+            stack.Children.Add(new Image
+            {
+                Source = systemIcon,
+                Width = 18,
+                Height = 18,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+        }
+        else
         {
-            "Desktop" => this.FindResource("AccentPurpleBrush") as IBrush,
-            "Downloads" => this.FindResource("AccentOrangeBrush") as IBrush,
-            "Documents" => new SolidColorBrush(Color.Parse("#2196F3")),
-            "Pictures" => new SolidColorBrush(Color.Parse("#4CAF50")),
-            "Music" => new SolidColorBrush(Color.Parse("#E91E63")),
-            "Videos" => new SolidColorBrush(Color.Parse("#9C27B0")),
-            _ => this.FindResource("AccentOrangeBrush") as IBrush
-        };
-        
-        stack.Children.Add(new PathIcon
-        {
-            Data = Geometry.Parse(iconData),
-            Width = 18,
-            Height = 18,
-            Foreground = iconColor
-        });
+            // Fallback to custom icons
+            var iconData = item.IconType switch
+            {
+                "Desktop" => "M21,14V4H3V14H21M21,2A2,2 0 0,1 23,4V16A2,2 0 0,1 21,18H14L16,21V22H8V21L10,18H3A2,2 0 0,1 1,16V4A2,2 0 0,1 3,2H21Z",
+                "Downloads" => "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z",
+                "Documents" => "M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z",
+                "Pictures" => "M19,19H5V5H19M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M13.96,12.29L11.21,15.83L9.25,13.47L6.5,17H17.5L13.96,12.29Z",
+                "Music" => "M21,3V15.5A3.5,3.5 0 0,1 17.5,19A3.5,3.5 0 0,1 14,15.5A3.5,3.5 0 0,1 17.5,12C18.04,12 18.55,12.12 19,12.34V6.47L9,8.6V17.5A3.5,3.5 0 0,1 5.5,21A3.5,3.5 0 0,1 2,17.5A3.5,3.5 0 0,1 5.5,14C6.04,14 6.55,14.12 7,14.34V6L21,3Z",
+                "Videos" => "M18,4L20,8H17L15,4H13L15,8H12L10,4H8L10,8H7L5,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V4H18Z",
+                _ => "M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z"
+            };
+            
+            var iconColor = item.IconType switch
+            {
+                "Desktop" => this.FindResource("AccentPurpleBrush") as IBrush,
+                "Downloads" => this.FindResource("AccentOrangeBrush") as IBrush,
+                "Documents" => new SolidColorBrush(Color.Parse("#2196F3")),
+                "Pictures" => new SolidColorBrush(Color.Parse("#4CAF50")),
+                "Music" => new SolidColorBrush(Color.Parse("#E91E63")),
+                "Videos" => new SolidColorBrush(Color.Parse("#9C27B0")),
+                _ => this.FindResource("AccentOrangeBrush") as IBrush
+            };
+            
+            stack.Children.Add(new PathIcon
+            {
+                Data = Geometry.Parse(iconData),
+                Width = 18,
+                Height = 18,
+                Foreground = iconColor
+            });
+        }
         
         stack.Children.Add(new TextBlock
         {
@@ -453,15 +553,31 @@ public partial class MainWindow : Window
             ColumnDefinitions = ColumnDefinitions.Parse("Auto,*,Auto")
         };
         
-        var icon = new PathIcon
+        // Use system icon for drive
+        var driveIcon = SystemIconService.GetIcon(drive.RootPath, true, false);
+        Control iconControl;
+        if (driveIcon != null)
         {
-            Data = Geometry.Parse("M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12,16A6,6 0 0,0 18,10A6,6 0 0,0 12,4M12,8A2,2 0 0,1 14,10A2,2 0 0,1 12,12A2,2 0 0,1 10,10A2,2 0 0,1 12,8M12,18A4,4 0 0,0 8,22H16A4,4 0 0,0 12,18Z"),
-            Width = 18,
-            Height = 18,
-            Foreground = this.FindResource("AccentPurpleBrush") as IBrush,
-            Margin = new Thickness(0, 0, 10, 0)
-        };
-        Grid.SetColumn(icon, 0);
+            iconControl = new Image
+            {
+                Source = driveIcon,
+                Width = 18,
+                Height = 18,
+                Margin = new Thickness(0, 0, 10, 0)
+            };
+        }
+        else
+        {
+            iconControl = new PathIcon
+            {
+                Data = Geometry.Parse("M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12,16A6,6 0 0,0 18,10A6,6 0 0,0 12,4M12,8A2,2 0 0,1 14,10A2,2 0 0,1 12,12A2,2 0 0,1 10,10A2,2 0 0,1 12,8M12,18A4,4 0 0,0 8,22H16A4,4 0 0,0 12,18Z"),
+                Width = 18,
+                Height = 18,
+                Foreground = this.FindResource("AccentPurpleBrush") as IBrush,
+                Margin = new Thickness(0, 0, 10, 0)
+            };
+        }
+        Grid.SetColumn(iconControl, 0);
         
         var infoStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         infoStack.Children.Add(new TextBlock
@@ -505,7 +621,7 @@ public partial class MainWindow : Window
         };
         Grid.SetColumn(freeText, 2);
         
-        grid.Children.Add(icon);
+        grid.Children.Add(iconControl);
         grid.Children.Add(infoStack);
         grid.Children.Add(freeText);
         
@@ -602,13 +718,28 @@ public partial class MainWindow : Window
         
         // Drive icon and name row
         var headerStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        headerStack.Children.Add(new PathIcon
+        
+        // Use system icon for drive (large)
+        var driveIcon = SystemIconService.GetIcon(drive.RootPath, true, true);
+        if (driveIcon != null)
         {
-            Data = Geometry.Parse("M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12,16A6,6 0 0,0 18,10A6,6 0 0,0 12,4M12,8A2,2 0 0,1 14,10A2,2 0 0,1 12,12A2,2 0 0,1 10,10A2,2 0 0,1 12,8M12,18A4,4 0 0,0 8,22H16A4,4 0 0,0 12,18Z"),
-            Width = 40,
-            Height = 40,
-            Foreground = this.FindResource("AccentPurpleBrush") as IBrush
-        });
+            headerStack.Children.Add(new Image
+            {
+                Source = driveIcon,
+                Width = 40,
+                Height = 40
+            });
+        }
+        else
+        {
+            headerStack.Children.Add(new PathIcon
+            {
+                Data = Geometry.Parse("M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12,16A6,6 0 0,0 18,10A6,6 0 0,0 12,4M12,8A2,2 0 0,1 14,10A2,2 0 0,1 12,12A2,2 0 0,1 10,10A2,2 0 0,1 12,8M12,18A4,4 0 0,0 8,22H16A4,4 0 0,0 12,18Z"),
+                Width = 40,
+                Height = 40,
+                Foreground = this.FindResource("AccentPurpleBrush") as IBrush
+            });
+        }
         
         var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         titleStack.Children.Add(new TextBlock
@@ -708,15 +839,156 @@ public partial class MainWindow : Window
     private void RefreshFilesList()
     {
         var filesPanel = this.FindControl<StackPanel>("FilesPanel");
-        if (filesPanel == null) return;
+        var filesGridPanel = this.FindControl<WrapPanel>("FilesGridPanel");
+        var listViewHeader = this.FindControl<Grid>("ListViewHeader");
         
-        filesPanel.Children.Clear();
+        // Toggle header visibility based on view mode
+        if (listViewHeader != null)
+            listViewHeader.IsVisible = _viewModel.IsListView;
         
-        foreach (var item in _viewModel.Items)
+        // Handle list view
+        if (filesPanel != null)
         {
-            var fileItem = CreateFileItem(item);
-            filesPanel.Children.Add(fileItem);
+            filesPanel.IsVisible = _viewModel.IsListView;
+            if (_viewModel.IsListView)
+            {
+                filesPanel.Children.Clear();
+                foreach (var item in _viewModel.Items)
+                {
+                    var fileItem = CreateFileItem(item);
+                    filesPanel.Children.Add(fileItem);
+                }
+            }
         }
+        
+        // Handle grid view
+        if (filesGridPanel != null)
+        {
+            filesGridPanel.IsVisible = _viewModel.IsGridView;
+            if (_viewModel.IsGridView)
+            {
+                filesGridPanel.Children.Clear();
+                foreach (var item in _viewModel.Items)
+                {
+                    var gridItem = CreateFileGridItem(item);
+                    filesGridPanel.Children.Add(gridItem);
+                }
+            }
+        }
+    }
+    
+    private Border CreateFileGridItem(FileSystemItem item)
+    {
+        var border = new Border
+        {
+            Width = 100,
+            Height = 100,
+            Margin = new Thickness(4),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(8),
+            Background = Brushes.Transparent,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        
+        if (_viewModel.SelectedItem == item)
+            border.Background = this.FindResource("ActiveTabGradient") as IBrush;
+        
+        var stack = new StackPanel 
+        { 
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        
+        // Use system icon (large)
+        var icon = SystemIconService.GetIcon(item.FullPath, item.IsDirectory, true);
+        if (icon != null)
+        {
+            stack.Children.Add(new Image
+            {
+                Source = icon,
+                Width = 40,
+                Height = 40,
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+        }
+        else
+        {
+            // Fallback to PathIcon
+            var iconData = GetFileIconData(item);
+            var iconColor = GetFileIconColor(item);
+            stack.Children.Add(new PathIcon
+            {
+                Data = Geometry.Parse(iconData),
+                Width = 40,
+                Height = 40,
+                Foreground = iconColor,
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+        }
+        
+        stack.Children.Add(new TextBlock
+        {
+            Text = item.Name,
+            FontSize = 11,
+            Foreground = this.FindResource("AppTextBrush") as IBrush,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 84,
+            MaxHeight = 32,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 4, 0, 0)
+        });
+        
+        border.Child = stack;
+        
+        var itemPath = item.FullPath;
+        var isFolder = item.IsDirectory;
+        
+        border.PointerPressed += (_, e) =>
+        {
+            var point = e.GetCurrentPoint(border);
+            
+            if (point.Properties.IsLeftButtonPressed)
+            {
+                var now = DateTime.Now;
+                
+                if (_lastClickedItem == item && (now - _lastClickTime).TotalMilliseconds < 300)
+                {
+                    _viewModel.OpenItem(item);
+                    RefreshUI();
+                    _lastClickedItem = null;
+                    _lastClickTime = DateTime.MinValue;
+                }
+                else
+                {
+                    _viewModel.SelectedItem = item;
+                    RefreshFilesList();
+                    RefreshStatusBar();
+                    _lastClickedItem = item;
+                    _lastClickTime = now;
+                }
+            }
+            else if (point.Properties.IsRightButtonPressed)
+            {
+                _viewModel.SelectedItem = item;
+                RefreshFilesList();
+                ShowNativeContextMenu(item.FullPath);
+            }
+        };
+        
+        border.PointerEntered += (_, _) =>
+        {
+            if (_viewModel.SelectedItem != item)
+                border.Background = new SolidColorBrush(Color.Parse("#10000000"));
+        };
+        
+        border.PointerExited += (_, _) =>
+        {
+            if (_viewModel.SelectedItem != item)
+                border.Background = Brushes.Transparent;
+        };
+        
+        return border;
     }
     
 private DateTime _lastClickTime = DateTime.MinValue;
@@ -737,16 +1009,31 @@ private DateTime _lastClickTime = DateTime.MinValue;
         
         var nameStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         
-        var iconData = GetFileIconData(item);
-        var iconColor = GetFileIconColor(item);
-        
-        nameStack.Children.Add(new PathIcon
+        // Use system icon
+        var icon = SystemIconService.GetIcon(item.FullPath, item.IsDirectory, false);
+        if (icon != null)
         {
-            Data = Geometry.Parse(iconData),
-            Width = 20,
-            Height = 20,
-            Foreground = iconColor
-        });
+            nameStack.Children.Add(new Image
+            {
+                Source = icon,
+                Width = 20,
+                Height = 20,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+        }
+        else
+        {
+            // Fallback to PathIcon if system icon fails
+            var iconData = GetFileIconData(item);
+            var iconColor = GetFileIconColor(item);
+            nameStack.Children.Add(new PathIcon
+            {
+                Data = Geometry.Parse(iconData),
+                Width = 20,
+                Height = 20,
+                Foreground = iconColor
+            });
+        }
         
         nameStack.Children.Add(new TextBlock
         {

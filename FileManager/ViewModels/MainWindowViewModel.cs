@@ -9,6 +9,10 @@ using FileManager.Services;
 
 namespace FileManager.ViewModels;
 
+public enum SortBy { Name, Date, Size, Type }
+public enum SortDirection { Ascending, Descending }
+public enum ViewMode { List, Grid }
+
 public class MainWindowViewModel : INotifyPropertyChanged
 {
     private readonly FileSystemService _fileSystemService;
@@ -18,6 +22,53 @@ public class MainWindowViewModel : INotifyPropertyChanged
     private readonly Stack<string> _backHistory = new();
     private readonly Stack<string> _forwardHistory = new();
     private bool _isThisPcView = true;
+    private SortBy _sortBy = SortBy.Date;
+    private SortDirection _sortDirection = SortDirection.Descending;
+    private ViewMode _viewMode = ViewMode.List;
+    
+    public SortBy CurrentSortBy
+    {
+        get => _sortBy;
+        set
+        {
+            if (_sortBy != value)
+            {
+                _sortBy = value;
+                OnPropertyChanged();
+                LoadItems();
+            }
+        }
+    }
+    
+    public SortDirection CurrentSortDirection
+    {
+        get => _sortDirection;
+        set
+        {
+            if (_sortDirection != value)
+            {
+                _sortDirection = value;
+                OnPropertyChanged();
+                LoadItems();
+            }
+        }
+    }
+    
+    public ViewMode CurrentViewMode
+    {
+        get => _viewMode;
+        set
+        {
+            if (_viewMode != value)
+            {
+                _viewMode = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+    
+    public bool IsListView => _viewMode == ViewMode.List;
+    public bool IsGridView => _viewMode == ViewMode.Grid;
     
     public event PropertyChangedEventHandler? PropertyChanged;
     
@@ -237,7 +288,10 @@ public class MainWindowViewModel : INotifyPropertyChanged
             ? _fileSystemService.GetItems(CurrentPath)
             : _fileSystemService.SearchFiles(CurrentPath, SearchText);
         
-        foreach (var item in items.OrderByDescending(i => i.IsDirectory).ThenBy(i => i.Name))
+        // Sort items - folders first, then apply sorting
+        var sortedItems = SortItems(items);
+        
+        foreach (var item in sortedItems)
         {
             Items.Add(item);
         }
@@ -245,6 +299,36 @@ public class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(ItemCount));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(IsEmptyFolder));
+    }
+    
+    private IEnumerable<FileSystemItem> SortItems(IEnumerable<FileSystemItem> items)
+    {
+        // Separate folders and files
+        var folders = items.Where(i => i.IsDirectory);
+        var files = items.Where(i => !i.IsDirectory);
+        
+        // Apply sorting to each group
+        folders = ApplySorting(folders);
+        files = ApplySorting(files);
+        
+        // Always show folders first
+        return folders.Concat(files);
+    }
+    
+    private IEnumerable<FileSystemItem> ApplySorting(IEnumerable<FileSystemItem> items)
+    {
+        return (_sortBy, _sortDirection) switch
+        {
+            (SortBy.Name, SortDirection.Ascending) => items.OrderBy(i => i.Name),
+            (SortBy.Name, SortDirection.Descending) => items.OrderByDescending(i => i.Name),
+            (SortBy.Date, SortDirection.Ascending) => items.OrderBy(i => i.DateModified),
+            (SortBy.Date, SortDirection.Descending) => items.OrderByDescending(i => i.DateModified),
+            (SortBy.Size, SortDirection.Ascending) => items.OrderBy(i => i.Size),
+            (SortBy.Size, SortDirection.Descending) => items.OrderByDescending(i => i.Size),
+            (SortBy.Type, SortDirection.Ascending) => items.OrderBy(i => i.Extension),
+            (SortBy.Type, SortDirection.Descending) => items.OrderByDescending(i => i.Extension),
+            _ => items.OrderByDescending(i => i.DateModified)
+        };
     }
     
     public void UpdateBreadcrumbs()

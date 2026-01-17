@@ -459,8 +459,8 @@
                     <!-- File List View -->
                     <Border Name="FileListPanel" IsVisible="False">
                         <Grid RowDefinitions="Auto,*">
-                            <!-- Header row with column names -->
-                            <Grid Grid.Row="0" ColumnDefinitions="*,120,150" Margin="8,0,8,8">
+                            <!-- Header row with column names (visible in list view) -->
+                            <Grid Grid.Row="0" Name="ListViewHeader" ColumnDefinitions="*,120,150" Margin="8,0,8,8">
                                 <TextBlock Grid.Column="0" Text="Ім'я" FontSize="12" FontWeight="SemiBold" 
                                            Foreground="{StaticResource AppTextMutedBrush}"/>
                                 <TextBlock Grid.Column="1" Text="Розмір" FontSize="12" FontWeight="SemiBold" 
@@ -469,11 +469,17 @@
                                            Foreground="{StaticResource AppTextMutedBrush}"/>
                             </Grid>
                             
-                            <!-- File list -->
+                            <!-- File list (list view) -->
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                <StackPanel Name="FilesPanel" Spacing="2">
-                                    <!-- Files will be loaded dynamically -->
-                                </StackPanel>
+                                <Panel>
+                                    <StackPanel Name="FilesPanel" Spacing="2">
+                                        <!-- Files will be loaded dynamically (list view) -->
+                                    </StackPanel>
+                                    
+                                    <WrapPanel Name="FilesGridPanel" Orientation="Horizontal" IsVisible="False">
+                                        <!-- Files will be loaded dynamically (grid view) -->
+                                    </WrapPanel>
+                                </Panel>
                             </ScrollViewer>
                         </Grid>
                     </Border>

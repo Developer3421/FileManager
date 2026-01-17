@@ -248,7 +248,8 @@ public static class NativeContextMenuService
             }
 
             // Get parent folder and child PIDL
-            int hr = SHBindToParent(pidl, ref IID_IShellFolder, out IntPtr ppv, out pidlChild);
+            Guid iidShellFolder = IID_IShellFolder;
+            int hr = SHBindToParent(pidl, ref iidShellFolder, out IntPtr ppv, out pidlChild);
             if (hr != 0 || ppv == IntPtr.Zero)
             {
                 ShowInExplorer(path);
