@@ -433,7 +433,7 @@ public partial class MainWindow : Window
         {
             if (e.GetCurrentPoint(border).Properties.IsRightButtonPressed)
             {
-                ShowWindowsContextMenu(itemPath);
+                ShowNativeContextMenu(itemPath);
             }
         };
         
@@ -521,7 +521,7 @@ public partial class MainWindow : Window
             }
             else if (e.GetCurrentPoint(border).Properties.IsRightButtonPressed)
             {
-                ShowWindowsContextMenu(drivePath);
+                ShowNativeContextMenu(drivePath);
             }
         };
         
@@ -694,7 +694,7 @@ public partial class MainWindow : Window
             }
             else if (e.GetCurrentPoint(border).Properties.IsRightButtonPressed)
             {
-                ShowWindowsContextMenu(drivePath);
+                ShowNativeContextMenu(drivePath);
             }
         };
         
@@ -816,85 +816,24 @@ private DateTime _lastClickTime = DateTime.MinValue;
             {
                 _viewModel.SelectedItem = item;
                 RefreshFilesList();
-                ShowItemContextMenu(border, item);
+                // Show native Windows context menu
+                ShowNativeContextMenu(item.FullPath);
             }
         };
         
         return border;
     }
     
-    private void ShowItemContextMenu(Control target, FileSystemItem item)
-    {
-        var contextMenu = new ContextMenu();
-        
-        // Open
-        var openItem = new MenuItem { Header = "Відкрити" };
-        openItem.Click += (_, _) => { _viewModel.OpenItem(item); RefreshUI(); };
-        contextMenu.Items.Add(openItem);
-        
-        if (item.IsDirectory)
-        {
-            // Open in new tab
-            var openInNewTabItem = new MenuItem { Header = "Відкрити в новій вкладці" };
-            openInNewTabItem.Click += (_, _) =>
-            {
-                _viewModel.AddNewTab();
-                _viewModel.NavigateTo(item.FullPath);
-                RefreshUI();
-            };
-            contextMenu.Items.Add(openInNewTabItem);
-        }
-        
-        contextMenu.Items.Add(new Separator());
-        
-        // Open with Explorer
-        var openExplorerItem = new MenuItem { Header = "Відкрити в Провіднику" };
-        openExplorerItem.Click += (_, _) => WindowsShellService.OpenInExplorerAndSelect(item.FullPath);
-        contextMenu.Items.Add(openExplorerItem);
-        
-        contextMenu.Items.Add(new Separator());
-        
-        // Copy path
-        var copyPathItem = new MenuItem { Header = "Копіювати шлях" };
-        copyPathItem.Click += async (_, _) =>
-        {
-            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            if (clipboard != null)
-            {
-                await clipboard.SetTextAsync(item.FullPath);
-            }
-        };
-        contextMenu.Items.Add(copyPathItem);
-        
-        contextMenu.Items.Add(new Separator());
-        
-        // Rename (placeholder)
-        var renameItem = new MenuItem { Header = "Перейменувати", IsEnabled = false };
-        contextMenu.Items.Add(renameItem);
-        
-        // Delete (placeholder)  
-        var deleteItem = new MenuItem { Header = "Видалити", IsEnabled = false };
-        contextMenu.Items.Add(deleteItem);
-        
-        contextMenu.Items.Add(new Separator());
-        
-        // Properties
-        var propertiesItem = new MenuItem { Header = "Властивості" };
-        propertiesItem.Click += (_, _) => WindowsShellService.ShowProperties(item.FullPath);
-        contextMenu.Items.Add(propertiesItem);
-        
-        contextMenu.Open(target);
-    }
-    
-    private void ShowWindowsContextMenu(string path)
+    private void ShowNativeContextMenu(string path)
     {
         try
         {
-            WindowsShellService.OpenInExplorerAndSelect(path);
+            // Show native Windows context menu
+            NativeContextMenuService.ShowContextMenu(path, IntPtr.Zero);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error showing context menu: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Error showing native context menu: {ex.Message}");
         }
     }
     
