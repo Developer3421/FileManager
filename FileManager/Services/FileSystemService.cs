@@ -24,7 +24,8 @@ public class FileSystemService
                         RootPath = drive.RootDirectory.FullName,
                         Label = drive.VolumeLabel,
                         TotalSize = drive.TotalSize,
-                        FreeSpace = drive.AvailableFreeSpace
+                        FreeSpace = drive.AvailableFreeSpace,
+                        DriveType = ConvertDriveType(drive.DriveType)
                     });
                 }
             }
@@ -35,6 +36,20 @@ public class FileSystemService
         }
         
         return drives;
+    }
+    
+    private static Models.DriveType ConvertDriveType(System.IO.DriveType driveType)
+    {
+        return driveType switch
+        {
+            System.IO.DriveType.Fixed => Models.DriveType.Fixed,
+            System.IO.DriveType.Removable => Models.DriveType.Removable,
+            System.IO.DriveType.Network => Models.DriveType.Network,
+            System.IO.DriveType.CDRom => Models.DriveType.CDRom,
+            System.IO.DriveType.Ram => Models.DriveType.Ram,
+            System.IO.DriveType.NoRootDirectory => Models.DriveType.NoRootDirectory,
+            _ => Models.DriveType.Unknown
+        };
     }
     
     public List<FileSystemItem> GetItems(string path)

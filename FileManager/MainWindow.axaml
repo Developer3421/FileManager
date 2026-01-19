@@ -13,7 +13,11 @@
         MinHeight="400"
         CanResize="True"
         UseLayoutRounding="True"
-        FontFamily="Segoe UI, Arial, Tahoma">
+        FontFamily="Segoe UI, Arial, Tahoma"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        TransparencyLevelHint="Transparent">
 
     <!-- ===== LOCAL RESOURCES ===== -->
     <Window.Resources>
@@ -201,6 +205,16 @@
         <Style Selector="Button.breadcrumb:pointerover">
             <Setter Property="Background" Value="#20000000"/>
         </Style>
+        
+        <!-- Path edit box style -->
+        <Style Selector="TextBox.path-edit">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="4,6"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontFamily" Value="Consolas, Courier New"/>
+            <Setter Property="Foreground" Value="{StaticResource AppTextBrush}"/>
+        </Style>
 
         <!-- File/Folder item style -->
         <Style Selector="Border.file-item">
@@ -218,10 +232,12 @@
     </Window.Styles>
 
     <!-- ===== MAIN CONTENT ===== -->
-    <Grid RowDefinitions="42,Auto,*,Auto">
-        <Grid.Background>
-            <SolidColorBrush Color="{StaticResource AppBgColor}"/>
-        </Grid.Background>
+    <!-- Невидимий бордер для підтримки Windows Snap -->
+    <Border Background="Transparent" Margin="5" BorderThickness="1" BorderBrush="Transparent">
+        <Grid RowDefinitions="42,Auto,*,Auto">
+            <Grid.Background>
+                <SolidColorBrush Color="{StaticResource AppBgColor}"/>
+            </Grid.Background>
 
         <!-- ROW 0: TITLE BAR (draggable, gray gradient) -->
         <Grid Grid.Row="0" Name="TitleBar" Background="{StaticResource GrayGradient}">
@@ -229,13 +245,7 @@
 
                 <!-- Left: icon + title + new window button -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                    <Border Width="28" Height="28" CornerRadius="4" Background="Transparent" Margin="0,0,10,0" ClipToBounds="True">
-                        <!-- Folder icon as app icon -->
-                        <Viewbox Width="24" Height="24">
-                            <PathIcon Data="M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z" 
-                                      Foreground="{StaticResource AccentOrangeBrush}"/>
-                        </Viewbox>
-                    </Border>
+                    <Image Source="/Icons/AppIcon.png" Width="28" Height="28" Margin="0,0,10,0"/>
                     <TextBlock Text="File Manager"
                                FontSize="14"
                                FontWeight="SemiBold"
@@ -323,16 +333,15 @@
                 </StackPanel>
 
                 <!-- Right: window controls -->
-                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Name="MinimizeButton" Classes="window-control" Padding="0">
-                        <PathIcon Data="M4,12H20V14H4V12Z" Width="12" Height="12" Foreground="#303030"/>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="0">
+                    <Button Name="MinimizeButton" Classes="window-control" Padding="0" Width="54" Height="42">
+                        <Image Source="/Icons/MinButton.png" Width="28" Height="28"/>
                     </Button>
-                    <Button Name="MaximizeButton" Classes="window-control" Padding="0">
-                        <PathIcon Data="M4,4H20V20H4V4M6,8V18H18V8H6Z" Width="12" Height="12" Foreground="#303030"/>
+                    <Button Name="MaximizeButton" Classes="window-control" Padding="0" Width="54" Height="42">
+                        <Image Source="/Icons/MaxButton.png" Width="28" Height="28"/>
                     </Button>
-                    <Button Name="CloseButton" Classes="window-control close" Padding="0">
-                        <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" 
-                                  Width="12" Height="12" Foreground="#303030"/>
+                    <Button Name="CloseButton" Classes="window-control close" Padding="0" Width="54" Height="42">
+                        <Image Source="/Icons/CloseButton.png" Width="28" Height="28"/>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -365,32 +374,22 @@
                               Width="16" Height="16" Foreground="{StaticResource AccentPurpleBrush}"/>
                 </Button>
                 
-                <!-- Path/Breadcrumb bar -->
-                <Border Grid.Column="4" Background="{StaticResource AppBgBrush}" CornerRadius="6" 
-                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="4,0" Margin="0,0,8,0">
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <StackPanel Name="BreadcrumbPanel" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Classes="breadcrumb">
-                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <PathIcon Data="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z" 
-                                              Width="14" Height="14" Foreground="{StaticResource AccentPurpleBrush}"/>
-                                    <TextBlock Text="Цей ПК" FontSize="13" Foreground="{StaticResource AppTextBrush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-                            <TextBlock Text="›" FontSize="16" Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center" Margin="4,0"/>
-                            <Button Classes="breadcrumb">
-                                <TextBlock Text="Локальний диск (C:)" FontSize="13" Foreground="{StaticResource AppTextBrush}"/>
-                            </Button>
-                            <TextBlock Text="›" FontSize="16" Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center" Margin="4,0"/>
-                            <Button Classes="breadcrumb">
-                                <TextBlock Text="Users" FontSize="13" Foreground="{StaticResource AppTextBrush}"/>
-                            </Button>
-                            <TextBlock Text="›" FontSize="16" Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center" Margin="4,0"/>
-                            <Button Classes="breadcrumb">
-                                <TextBlock Text="Documents" FontSize="13" Foreground="{StaticResource AccentPurpleBrush}" FontWeight="SemiBold"/>
-                            </Button>
-                        </StackPanel>
-                    </ScrollViewer>
+                <!-- Path/Breadcrumb bar - click to edit like Explorer -->
+                <Border Name="PathBarContainer" Grid.Column="4" Background="{StaticResource AppBgBrush}" CornerRadius="6" 
+                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="4,0" Margin="0,0,8,0"
+                        Cursor="IBeam">
+                    <Grid>
+                        <!-- Breadcrumb view (default) -->
+                        <ScrollViewer Name="BreadcrumbScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Name="BreadcrumbPanel" Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- Content will be generated dynamically -->
+                            </StackPanel>
+                        </ScrollViewer>
+                        
+                        <!-- Path edit view (shown when clicking on empty space) -->
+                        <TextBox Name="PathEditBox" Classes="path-edit" IsVisible="False" BorderThickness="0" Background="Transparent"
+                                 FontSize="13" VerticalAlignment="Center" Padding="4,6" FontFamily="Consolas"/>
+                    </Grid>
                 </Border>
                 
                 <!-- Search box -->
@@ -429,12 +428,12 @@
                                 <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
                                     <PathIcon Data="M4,6H20V16H4M20,18A2,2 0 0,0 22,16V6C22,4.89 21.1,4 20,4H4C2.89,4 2,4.89 2,6V16A2,2 0 0,0 4,18H0V20H24V18H20Z" 
                                               Width="32" Height="32" Foreground="{StaticResource AccentPurpleBrush}"/>
-                                    <TextBlock Text="Цей ПК" FontSize="24" FontWeight="Bold" 
+                                    <TextBlock Name="ThisPcHeader" Text="Цей ПК" FontSize="24" FontWeight="Bold" 
                                                Foreground="{StaticResource AppTextBrush}" VerticalAlignment="Center"/>
                                 </StackPanel>
                                 
                                 <!-- Drives Section -->
-                                <TextBlock Text="Пристрої та диски" FontSize="14" FontWeight="SemiBold" 
+                                <TextBlock Name="DevicesAndDrivesHeader" Text="Пристрої та диски" FontSize="14" FontWeight="SemiBold" 
                                            Foreground="{StaticResource AppTextMutedBrush}" Margin="0,8,0,8"/>
                                 
                                 <WrapPanel Name="DrivesPanel" Orientation="Horizontal">
@@ -449,9 +448,9 @@
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="16">
                             <PathIcon Data="M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z" 
                                       Width="80" Height="80" Foreground="{StaticResource AppBorderBrush}"/>
-                            <TextBlock Text="Ця папка порожня" FontSize="18" FontWeight="SemiBold" 
+                            <TextBlock Name="EmptyFolderText" Text="Ця папка порожня" FontSize="18" FontWeight="SemiBold" 
                                        Foreground="{StaticResource AppTextMutedBrush}" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Перетягніть файли сюди або створіть нову папку" FontSize="13" 
+                            <TextBlock Name="EmptyFolderHint" Text="Перетягніть файли сюди або створіть нову папку" FontSize="13" 
                                        Foreground="{StaticResource AppTextMutedBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
                         </StackPanel>
                     </Border>
@@ -461,11 +460,11 @@
                         <Grid RowDefinitions="Auto,*">
                             <!-- Header row with column names (visible in list view) -->
                             <Grid Grid.Row="0" Name="ListViewHeader" ColumnDefinitions="*,120,150" Margin="8,0,8,8">
-                                <TextBlock Grid.Column="0" Text="Ім'я" FontSize="12" FontWeight="SemiBold" 
+                                <TextBlock Name="NameColumnHeader" Grid.Column="0" Text="Ім'я" FontSize="12" FontWeight="SemiBold" 
                                            Foreground="{StaticResource AppTextMutedBrush}"/>
-                                <TextBlock Grid.Column="1" Text="Розмір" FontSize="12" FontWeight="SemiBold" 
+                                <TextBlock Name="SizeColumnHeader" Grid.Column="1" Text="Розмір" FontSize="12" FontWeight="SemiBold" 
                                            Foreground="{StaticResource AppTextMutedBrush}"/>
-                                <TextBlock Grid.Column="2" Text="Дата зміни" FontSize="12" FontWeight="SemiBold" 
+                                <TextBlock Name="DateColumnHeader" Grid.Column="2" Text="Дата зміни" FontSize="12" FontWeight="SemiBold" 
                                            Foreground="{StaticResource AppTextMutedBrush}"/>
                             </Grid>
                             
@@ -503,9 +502,10 @@
                 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4">
                     <Border Width="8" Height="8" CornerRadius="4" Background="#4CAF50"/>
-                    <TextBlock Text="Готово" FontSize="12" Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Name="ReadyText" Text="Готово" FontSize="12" Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>
         </Border>
-    </Grid>
+        </Grid>
+    </Border>
 </Window>

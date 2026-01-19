@@ -52,6 +52,9 @@ public static class SystemIconService
         {
             var ext = Path.GetExtension(path).ToLowerInvariant();
             
+            // Check if this is a drive root (e.g., C:\)
+            bool isDrive = IsDrivePath(path);
+            
             // Files with custom icons should not be cached by extension
             // .exe, .lnk, .ico, .url files have unique icons per file
             bool hasCustomIcon = ext is ".exe" or ".lnk" or ".ico" or ".url" or ".msi" or ".scr";
@@ -60,6 +63,19 @@ public static class SystemIconService
             {
                 // Get unique icon for this specific file
                 return GetIconFromShell(path, false, largeIcon);
+            }
+            
+            // Drives have unique icons - get directly
+            if (isDrive)
+            {
+                var driveKey = path.ToUpperInvariant() + (largeIcon ? "_large" : "_small");
+                if (_iconCache.TryGetValue(driveKey, out var cachedDriveIcon))
+                {
+                    return cachedDriveIcon;
+                }
+                var driveIcon = GetIconFromShell(path, true, largeIcon);
+                _iconCache.TryAdd(driveKey, driveIcon);
+                return driveIcon;
             }
             
             // Special folders have unique icons - don't cache them generically
@@ -106,6 +122,25 @@ public static class SystemIconService
         {
             System.Diagnostics.Debug.WriteLine($"Error getting icon: {ex.Message}");
             return null;
+        }
+    }
+    
+    /// <summary>
+    /// Check if path is a drive root (e.g., C:\)
+    /// </summary>
+    private static bool IsDrivePath(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        
+        try
+        {
+            var root = Path.GetPathRoot(path);
+            return !string.IsNullOrEmpty(root) && 
+                   path.TrimEnd('\\').Equals(root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
         }
     }
     

@@ -1,0 +1,286 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FileManager.ImagePreviewWindow"
+        Title="Перегляд зображення"
+        WindowStartupLocation="CenterScreen"
+        SystemDecorations="None"
+        Width="900"
+        Height="700"
+        MinWidth="400"
+        MinHeight="300"
+        CanResize="True"
+        UseLayoutRounding="True"
+        FontFamily="Segoe UI, Arial, Tahoma"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        TransparencyLevelHint="Transparent">
+
+    <!-- ===== LOCAL RESOURCES ===== -->
+    <Window.Resources>
+        <!-- ===== Color palette ===== -->
+        <Color x:Key="AppBgColor">#FFF5E6D3</Color>
+        <Color x:Key="AppSurfaceColor">#FFFDF7EF</Color>
+        <Color x:Key="AppBorderColor">#FFE8D5B7</Color>
+        <Color x:Key="AppTextColor">#FF404040</Color>
+        <Color x:Key="AppTextMutedColor">#FF606060</Color>
+
+        <Color x:Key="AccentOrangeColor">#FFFF8C00</Color>
+        <Color x:Key="AccentOrangeHoverColor">#FFFFA000</Color>
+        <Color x:Key="AccentPurpleColor">#7D2AE8</Color>
+        <Color x:Key="AccentPurpleHoverColor">#A78BFA</Color>
+
+        <SolidColorBrush x:Key="AppBgBrush" Color="{StaticResource AppBgColor}" />
+        <SolidColorBrush x:Key="AppSurfaceBrush" Color="{StaticResource AppSurfaceColor}" />
+        <SolidColorBrush x:Key="AppBorderBrush" Color="{StaticResource AppBorderColor}" />
+        <SolidColorBrush x:Key="AppTextBrush" Color="{StaticResource AppTextColor}" />
+        <SolidColorBrush x:Key="AppTextMutedBrush" Color="{StaticResource AppTextMutedColor}" />
+
+        <SolidColorBrush x:Key="AccentOrangeBrush" Color="{StaticResource AccentOrangeColor}" />
+        <SolidColorBrush x:Key="AccentOrangeHoverBrush" Color="{StaticResource AccentOrangeHoverColor}" />
+        <SolidColorBrush x:Key="AccentPurpleBrush" Color="{StaticResource AccentPurpleColor}" />
+        <SolidColorBrush x:Key="AccentPurpleHoverBrush" Color="{StaticResource AccentPurpleHoverColor}" />
+
+        <!-- Gray Gradient for Title Bar -->
+        <LinearGradientBrush x:Key="GrayGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFE0E0E0" Offset="0"/>
+            <GradientStop Color="#FFD0D0D0" Offset="0.3"/>
+            <GradientStop Color="#FFC5C5C5" Offset="0.7"/>
+            <GradientStop Color="#FFC0C0C0" Offset="1"/>
+        </LinearGradientBrush>
+    </Window.Resources>
+
+    <!-- ===== LOCAL STYLES ===== -->
+    <Window.Styles>
+        <!-- Window Control Buttons (Min, Max, Close) -->
+        <Style Selector="Button.window-control">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#303030"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.window-control:pointerover">
+            <Setter Property="Background" Value="#40FFFFFF"/>
+        </Style>
+        <Style Selector="Button.window-control.close">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#FF000000"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button.window-control.close:pointerover">
+            <Setter Property="Background" Value="#40FF5C5C"/>
+            <Setter Property="Foreground" Value="#FF000000"/>
+        </Style>
+
+        <!-- Navigation button style -->
+        <Style Selector="Button.nav-button">
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="#80000000"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="24"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.nav-button:pointerover">
+            <Setter Property="Background" Value="#A0000000"/>
+        </Style>
+        <Style Selector="Button.nav-button:disabled">
+            <Setter Property="Opacity" Value="0.3"/>
+        </Style>
+
+        <!-- Toolbar button style -->
+        <Style Selector="Button.toolbar-btn">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="{StaticResource AccentOrangeBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AccentPurpleBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.toolbar-btn:pointerover">
+            <Setter Property="Background" Value="{StaticResource AccentOrangeHoverBrush}"/>
+        </Style>
+
+        <!-- Panels -->
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+    </Window.Styles>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <!-- Невидимий бордер для підтримки Windows Snap -->
+    <Border Background="Transparent" Margin="5" BorderThickness="1" BorderBrush="Transparent">
+        <Grid RowDefinitions="42,*,Auto">
+        <Grid.Background>
+            <SolidColorBrush Color="{StaticResource AppBgColor}"/>
+        </Grid.Background>
+
+        <!-- ROW 0: TITLE BAR -->
+        <Grid Grid.Row="0" Name="TitleBar" Background="{StaticResource GrayGradient}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+
+                <!-- Left: icon + title -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"><Image Source="/Icons/AppIcon.png" Width="24" Height="24" Margin="0,0,10,0"/>
+                    <TextBlock Name="TitleText" Text="Перегляд зображення"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource AppTextBrush}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Middle: draggable space -->
+                <Panel Name="TitleBarDragArea" Grid.Column="1" Background="Transparent"/>
+
+                <!-- Right: window controls -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="0">
+                    <Button Name="MinimizeButton" Classes="window-control" Padding="0" Width="54" Height="42">
+                        <Image Source="/Icons/MinButton.png" Width="28" Height="28"/>
+                    </Button>
+                    <Button Name="MaximizeButton" Classes="window-control" Padding="0" Width="54" Height="42">
+                        <Image Source="/Icons/MaxButton.png" Width="28" Height="28"/>
+                    </Button>
+                    <Button Name="CloseButton" Classes="window-control close" Padding="0" Width="54" Height="42">
+                        <Image Source="/Icons/CloseButton.png" Width="28" Height="28"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- ROW 1: IMAGE AREA -->
+        <Border Grid.Row="1" Classes="panel" Margin="8,8,8,0" ClipToBounds="True">
+            <Grid>
+                <!-- Image display area with dark background -->
+                <Border Background="#1E1E1E" CornerRadius="10">
+                    <Image Name="PreviewImage" 
+                           Stretch="Uniform" 
+                           StretchDirection="DownOnly"
+                           HorizontalAlignment="Center" 
+                           VerticalAlignment="Center"/>
+                </Border>
+                
+                <!-- Navigation buttons overlay -->
+                <Button Name="PrevButton" Classes="nav-button" 
+                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0"
+                        ToolTip.Tip="Попереднє (←)">
+                    <PathIcon Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z" 
+                              Width="24" Height="24" Foreground="White"/>
+                </Button>
+                
+                <Button Name="NextButton" Classes="nav-button" 
+                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0"
+                        ToolTip.Tip="Наступне (→)">
+                    <PathIcon Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" 
+                              Width="24" Height="24" Foreground="White"/>
+                </Button>
+
+                <!-- Loading indicator -->
+                <Border Name="LoadingPanel" IsVisible="False" Background="#80000000" CornerRadius="10">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="Завантаження..." FontSize="16" Foreground="White"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Error message -->
+                <Border Name="ErrorPanel" IsVisible="False" Background="#80000000" CornerRadius="10">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                        <PathIcon Data="M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z" 
+                                  Width="48" Height="48" Foreground="#FF6B6B"/>
+                        <TextBlock Name="ErrorText" Text="Не вдалося завантажити зображення" 
+                                   FontSize="16" Foreground="White" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ROW 2: BOTTOM TOOLBAR -->
+        <Border Grid.Row="2" Background="{StaticResource GrayGradient}" Padding="12,8" Margin="8,8,8,8" CornerRadius="0,0,8,8">
+            <Grid ColumnDefinitions="*,Auto,*">
+                <!-- Left: File info -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                    <TextBlock Name="FileNameText" Text="image.png" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{StaticResource AppTextBrush}" VerticalAlignment="Center"
+                               MaxWidth="300" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Name="FileSizeText" Text="1.2 MB" FontSize="12"
+                               Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Name="ImageDimensionsText" Text="1920 × 1080" FontSize="12"
+                               Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Center: Navigation counter -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <TextBlock Name="ImageCounterText" Text="1 / 10" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{StaticResource AppTextBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Right: Toolbar buttons -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <!-- Zoom out -->
+                    <Button Name="ZoomOutButton" Classes="toolbar-btn" ToolTip.Tip="Зменшити (-)">
+                        <PathIcon Data="M19,13H5V11H19V13Z" Width="18" Height="18" Foreground="{StaticResource AccentPurpleBrush}"/>
+                    </Button>
+                    
+                    <!-- Zoom level indicator -->
+                    <Border Background="{StaticResource AppSurfaceBrush}" CornerRadius="6" Padding="8,4" 
+                            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1">
+                        <TextBlock Name="ZoomLevelText" Text="100%" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextBrush}" VerticalAlignment="Center" Width="40" TextAlignment="Center"/>
+                    </Border>
+                    
+                    <!-- Zoom in -->
+                    <Button Name="ZoomInButton" Classes="toolbar-btn" ToolTip.Tip="Збільшити (+)">
+                        <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" Width="18" Height="18" Foreground="{StaticResource AccentPurpleBrush}"/>
+                    </Button>
+                    
+                    <!-- Separator -->
+                    <Border Width="1" Height="24" Background="{StaticResource AccentPurpleBrush}" Opacity="0.3" Margin="4,0"/>
+                    
+                    <!-- Fit to window -->
+                    <Button Name="FitButton" Classes="toolbar-btn" ToolTip.Tip="Вмістити у вікно (F)">
+                        <PathIcon Data="M4,4H8V8H4V4M14,4H18V8H14V4M4,14H8V18H4V14M14,14H18V18H14V14M10,4H12V8H10V4M4,10H8V12H4V10M10,14H12V18H10V14M14,10H18V12H14V10M10,10H12V12H10V10Z" 
+                                  Width="18" Height="18" Foreground="{StaticResource AccentPurpleBrush}"/>
+                    </Button>
+                    
+                    <!-- Actual size -->
+                    <Button Name="ActualSizeButton" Classes="toolbar-btn" ToolTip.Tip="Реальний розмір (1)">
+                        <PathIcon Data="M5,15H3V5H13V7H5V15M7,17V9H17V19H7V17M9,11V17H15V11H9Z" 
+                                  Width="18" Height="18" Foreground="{StaticResource AccentPurpleBrush}"/>
+                    </Button>
+                    
+                    <!-- Separator -->
+                    <Border Width="1" Height="24" Background="{StaticResource AccentPurpleBrush}" Opacity="0.3" Margin="4,0"/>
+                    
+                    <!-- Rotate left -->
+                    <Button Name="RotateLeftButton" Classes="toolbar-btn" ToolTip.Tip="Повернути ліворуч (L)">
+                        <PathIcon Data="M13,4.07V1L8.45,5.55L13,10V6.09C15.84,6.57 18,9.03 18,12C18,14.97 15.84,17.43 13,17.91V19.93C16.95,19.44 20,16.08 20,12C20,7.92 16.95,4.56 13,4.07M7.1,18.32C8.26,19.22 9.61,19.76 11,19.93V17.9C10.13,17.75 9.29,17.41 8.54,16.87L7.1,18.32M6.09,13H4.07C4.24,14.39 4.79,15.73 5.69,16.89L7.1,15.47C6.58,14.72 6.23,13.88 6.09,13M7.11,8.53L5.7,7.11C4.8,8.27 4.24,9.61 4.07,11H6.09C6.23,10.13 6.58,9.28 7.11,8.53Z" 
+                                  Width="18" Height="18" Foreground="{StaticResource AccentPurpleBrush}"/>
+                    </Button>
+                    
+                    <!-- Rotate right -->
+                    <Button Name="RotateRightButton" Classes="toolbar-btn" ToolTip.Tip="Повернути праворуч (R)">
+                        <PathIcon Data="M16.89,15.5L18.31,16.89C19.21,15.73 19.76,14.39 19.93,13H17.91C17.77,13.87 17.43,14.72 16.89,15.5M13,17.9V19.92C14.39,19.75 15.74,19.21 16.9,18.31L15.46,16.87C14.71,17.41 13.87,17.76 13,17.9M19.93,11C19.76,9.61 19.21,8.27 18.31,7.11L16.89,8.53C17.43,9.28 17.77,10.13 17.91,11M15.55,5.55L11,1V4.07C7.06,4.56 4,7.92 4,12C4,16.08 7.05,19.44 11,19.93V17.91C8.16,17.43 6,14.97 6,12C6,9.03 8.16,6.57 11,6.09V10L15.55,5.55Z" 
+                                  Width="18" Height="18" Foreground="{StaticResource AccentPurpleBrush}"/>
+                    </Button>
+                    
+                    <!-- Separator -->
+                    <Border Width="1" Height="24" Background="{StaticResource AccentPurpleBrush}" Opacity="0.3" Margin="4,0"/>
+                    
+                    <!-- Open in default app -->
+                    <Button Name="OpenExternalButton" Classes="toolbar-btn" ToolTip.Tip="Відкрити у програмі (Enter)">
+                        <PathIcon Data="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" 
+                                  Width="18" Height="18" Foreground="{StaticResource AccentPurpleBrush}"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+        </Grid>
+    </Border>
+</Window>

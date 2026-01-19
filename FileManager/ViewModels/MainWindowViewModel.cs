@@ -16,6 +16,7 @@ public enum ViewMode { List, Grid }
 public class MainWindowViewModel : INotifyPropertyChanged
 {
     private readonly FileSystemService _fileSystemService;
+    private readonly DatabaseService _databaseService;
     private string _currentPath = string.Empty;
     private string _searchText = string.Empty;
     private FileSystemItem? _selectedItem;
@@ -143,17 +144,19 @@ public class MainWindowViewModel : INotifyPropertyChanged
     public int ItemCount => Items.Count;
     public int SelectedCount => SelectedItem != null ? 1 : 0;
     
+    private readonly LocalizationService _localization = LocalizationService.Instance;
+    
     public string StatusText
     {
         get
         {
             if (IsThisPcView)
-                return $"{Drives.Count} дисків";
-            return $"{ItemCount} об'єктів" + (SelectedCount > 0 ? $" • {SelectedCount} вибрано" : "");
+                return $"{Drives.Count} {_localization["Drives"]}";
+            return $"{ItemCount} {_localization["Items"]}" + (SelectedCount > 0 ? $" • {SelectedCount} {_localization["Selected"]}" : "");
         }
     }
     
-    public string StatusPath => IsThisPcView ? "Цей ПК" : CurrentPath;
+    public string StatusPath => IsThisPcView ? _localization["ThisPC"] : CurrentPath;
     
     public string FreeSpaceText
     {
@@ -165,7 +168,7 @@ public class MainWindowViewModel : INotifyPropertyChanged
             var drive = Drives.FirstOrDefault(d => CurrentPath.StartsWith(d.RootPath, StringComparison.OrdinalIgnoreCase));
             if (drive != null)
             {
-                return $"Вільно: {drive.FreeSpaceDisplay} з {drive.TotalSizeDisplay}";
+                return $"{_localization["FreeSpace"]}: {drive.FreeSpaceDisplay} {_localization["Of"]} {drive.TotalSizeDisplay}";
             }
             return string.Empty;
         }
@@ -174,15 +177,85 @@ public class MainWindowViewModel : INotifyPropertyChanged
     public MainWindowViewModel()
     {
         _fileSystemService = new FileSystemService();
+        _databaseService = new DatabaseService();
         
-        // Initialize with a default tab showing This PC
-        Tabs.Add(new FileManagerTabItem { Title = "Цей ПК", Path = string.Empty, IsActive = true });
+        // Subscribe to language change events
+        _localization.LanguageChanged += OnLanguageChanged;
         
         LoadDrives();
         LoadQuickAccess();
         
-        // Start with This PC view
-        IsThisPcView = true;
+        // Load saved tabs from database
+        LoadSavedTabs();
+        
+        // If no tabs were loaded, create a default tab
+        if (Tabs.Count == 0)
+        {
+            Tabs.Add(new FileManagerTabItem { Title = _localization["ThisPC"], Path = string.Empty, IsActive = true });
+            IsThisPcView = true;
+        }
+        else
+        {
+            // Navigate to the active tab's path
+            var activeTab = Tabs.FirstOrDefault(t => t.IsActive) ?? Tabs.First();
+            activeTab.IsActive = true;
+            
+            if (string.IsNullOrEmpty(activeTab.Path))
+            {
+                IsThisPcView = true;
+            }
+            else
+            {
+                IsThisPcView = false;
+                CurrentPath = activeTab.Path;
+                if (_fileSystemService.DirectoryExists(activeTab.Path))
+                {
+                    LoadItems();
+                    UpdateBreadcrumbs();
+                }
+                else
+                {
+                    // Path no longer exists, go to This PC
+                    activeTab.Path = string.Empty;
+                    activeTab.Title = _localization["ThisPC"];
+                    IsThisPcView = true;
+                }
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Завантажує збережені вкладки з БД
+    /// </summary>
+    private void LoadSavedTabs()
+    {
+        try
+        {
+            var savedTabs = _databaseService.LoadTabState();
+            foreach (var tab in savedTabs)
+            {
+                Tabs.Add(tab);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error loading saved tabs: {ex.Message}");
+        }
+    }
+    
+    /// <summary>
+    /// Зберігає поточний стан вкладок в БД
+    /// </summary>
+    public void SaveTabs()
+    {
+        try
+        {
+            _databaseService.SaveTabState(Tabs);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error saving tabs: {ex.Message}");
+        }
     }
     
     public void NavigateToThisPc()
@@ -367,12 +440,15 @@ public class MainWindowViewModel : INotifyPropertyChanged
         {
             activeTab.Path = CurrentPath;
             activeTab.Title = GetFolderDisplayName(CurrentPath);
+            
+            // Save tabs state after update
+            SaveTabs();
         }
     }
     
     private string GetFolderDisplayName(string path)
     {
-        if (string.IsNullOrEmpty(path)) return "Цей ПК";
+        if (string.IsNullOrEmpty(path)) return _localization["ThisPC"];
         
         var name = System.IO.Path.GetFileName(path);
         if (string.IsNullOrEmpty(name))
@@ -492,7 +568,7 @@ public class MainWindowViewModel : INotifyPropertyChanged
         
         var newTab = new FileManagerTabItem
         {
-            Title = "Цей ПК",
+            Title = _localization["ThisPC"],
             Path = string.Empty,
             IsActive = true
         };
@@ -506,6 +582,9 @@ public class MainWindowViewModel : INotifyPropertyChanged
         Items.Clear();
         Breadcrumbs.Clear();
         SelectedItem = null;
+        
+        // Save tabs state
+        SaveTabs();
         
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(CanGoForward));
@@ -533,6 +612,9 @@ public class MainWindowViewModel : INotifyPropertyChanged
             else
                 NavigateTo(newActiveTab.Path, false);
         }
+        
+        // Save tabs state
+        SaveTabs();
     }
     
     public void SwitchToTab(FileManagerTabItem tab)
@@ -542,10 +624,30 @@ public class MainWindowViewModel : INotifyPropertyChanged
             t.IsActive = t == tab;
         }
         
+        // Save tabs state
+        SaveTabs();
+        
         if (string.IsNullOrEmpty(tab.Path))
             NavigateToThisPc();
         else
             NavigateTo(tab.Path, false);
+    }
+    
+    /// <summary>
+    /// Handles language change event to update all localized texts
+    /// </summary>
+    private void OnLanguageChanged()
+    {
+        // Update status bar texts
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(StatusPath));
+        OnPropertyChanged(nameof(FreeSpaceText));
+        
+        // Update "This PC" tab titles
+        foreach (var tab in Tabs.Where(t => string.IsNullOrEmpty(t.Path)))
+        {
+            tab.Title = _localization["ThisPC"];
+        }
     }
     
     protected virtual void OnPropertyChanged([CallerMemberName] string? propertyName = null)

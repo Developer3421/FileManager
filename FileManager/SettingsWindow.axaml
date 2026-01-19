@@ -1,0 +1,262 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="550"
+        x:Class="FileManager.SettingsWindow"
+        Title="Settings"
+        WindowStartupLocation="CenterOwner"
+        SystemDecorations="None"
+        Width="500"
+        Height="550"
+        CanResize="False"
+        UseLayoutRounding="True"
+        FontFamily="Segoe UI, Arial, Tahoma"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        TransparencyLevelHint="Transparent">
+
+    <!-- ===== LOCAL RESOURCES ===== -->
+    <Window.Resources>
+        <!-- ===== Color palette ===== -->
+        <Color x:Key="AppBgColor">#FFF5E6D3</Color>
+        <Color x:Key="AppSurfaceColor">#FFFDF7EF</Color>
+        <Color x:Key="AppBorderColor">#FFE8D5B7</Color>
+        <Color x:Key="AppTextColor">#FF404040</Color>
+        <Color x:Key="AppTextMutedColor">#FF606060</Color>
+
+        <Color x:Key="AccentOrangeColor">#FFFF8C00</Color>
+        <Color x:Key="AccentOrangeHoverColor">#FFFFA000</Color>
+        <Color x:Key="AccentPurpleColor">#7D2AE8</Color>
+        <Color x:Key="AccentPurpleHoverColor">#A78BFA</Color>
+
+        <SolidColorBrush x:Key="AppBgBrush" Color="{StaticResource AppBgColor}" />
+        <SolidColorBrush x:Key="AppSurfaceBrush" Color="{StaticResource AppSurfaceColor}" />
+        <SolidColorBrush x:Key="AppBorderBrush" Color="{StaticResource AppBorderColor}" />
+        <SolidColorBrush x:Key="AppTextBrush" Color="{StaticResource AppTextColor}" />
+        <SolidColorBrush x:Key="AppTextMutedBrush" Color="{StaticResource AppTextMutedColor}" />
+
+        <SolidColorBrush x:Key="AccentOrangeBrush" Color="{StaticResource AccentOrangeColor}" />
+        <SolidColorBrush x:Key="AccentOrangeHoverBrush" Color="{StaticResource AccentOrangeHoverColor}" />
+        <SolidColorBrush x:Key="AccentPurpleBrush" Color="{StaticResource AccentPurpleColor}" />
+        <SolidColorBrush x:Key="AccentPurpleHoverBrush" Color="{StaticResource AccentPurpleHoverColor}" />
+
+        <!-- Gray Gradient for Title Bar -->
+        <LinearGradientBrush x:Key="GrayGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFE0E0E0" Offset="0"/>
+            <GradientStop Color="#FFD0D0D0" Offset="0.3"/>
+            <GradientStop Color="#FFC5C5C5" Offset="0.7"/>
+            <GradientStop Color="#FFC0C0C0" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- Active Tab Gradient -->
+        <LinearGradientBrush x:Key="ActiveTabGradient" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#DDD6FE" Offset="0" />
+            <GradientStop Color="#C4B5FD" Offset="1" />
+        </LinearGradientBrush>
+    </Window.Resources>
+
+    <!-- ===== LOCAL STYLES ===== -->
+    <Window.Styles>
+        <!-- Window Control Buttons -->
+        <Style Selector="Button.window-control">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#303030"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.window-control:pointerover">
+            <Setter Property="Background" Value="#40FFFFFF"/>
+        </Style>
+        <Style Selector="Button.window-control.close:pointerover">
+            <Setter Property="Background" Value="#40FF5C5C"/>
+        </Style>
+
+        <!-- Section panel -->
+        <Style Selector="Border.section-panel">
+            <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="20"/>
+            <Setter Property="Margin" Value="0,0,0,16"/>
+        </Style>
+
+        <!-- Section header -->
+        <Style Selector="TextBlock.section-header">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentPurpleBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+
+        <!-- ComboBox style -->
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinHeight" Value="40"/>
+        </Style>
+        <Style Selector="ComboBox:pointerover">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentPurpleHoverBrush}"/>
+        </Style>
+        <Style Selector="ComboBox:focus">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentPurpleBrush}"/>
+        </Style>
+
+        <!-- Close button style -->
+        <Style Selector="Button.close-button">
+            <Setter Property="Background" Value="{StaticResource AccentOrangeBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AccentPurpleBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="24,10"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentPurpleBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.close-button:pointerover">
+            <Setter Property="Background" Value="{StaticResource AccentOrangeHoverBrush}"/>
+        </Style>
+    </Window.Styles>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <!-- Невидимий бордер для підтримки Windows Snap -->
+    <Border Background="Transparent" Margin="5" BorderThickness="1" BorderBrush="Transparent">
+        <Grid RowDefinitions="42,*">
+            <Grid.Background>
+                <SolidColorBrush Color="{StaticResource AppBgColor}"/>
+            </Grid.Background>
+
+            <!-- ROW 0: TITLE BAR -->
+            <Grid Grid.Row="0" Name="TitleBar" Background="{StaticResource GrayGradient}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <!-- Left: icon + title -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <PathIcon Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z" 
+                              Width="20" Height="20" Foreground="{StaticResource AccentPurpleBrush}" Margin="0,0,10,0"/>
+                    <TextBlock Name="TitleText" Text="Налаштування"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource AppTextBrush}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Middle: draggable space -->
+                <Panel Name="TitleBarDragArea" Grid.Column="1" Background="Transparent"/>
+
+                <!-- Right: close button -->
+                <Button Name="CloseButton" Grid.Column="2" Classes="window-control close" Padding="0" Width="54" Height="42">
+                    <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" 
+                              Width="12" Height="12" Foreground="#FF000000"/>
+                </Button>
+            </Grid>
+            </Grid>
+
+            <!-- ROW 1: CONTENT -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="20">
+            <StackPanel>
+
+                <!-- SECTION 1: LANGUAGE SETTINGS -->
+                <Border Classes="section-panel">
+                    <StackPanel>
+                        <TextBlock Name="LanguageSectionHeader" Classes="section-header" Text="Мова інтерфейсу"/>
+                        
+                        <TextBlock Name="SelectLanguageLabel" Text="Оберіть мову:" 
+                                   FontSize="14" 
+                                   Foreground="{StaticResource AppTextMutedBrush}"
+                                   Margin="0,0,0,8"/>
+                        
+                        <ComboBox Name="LanguageComboBox" 
+                                  HorizontalAlignment="Stretch"
+                                  SelectedIndex="0">
+                        </ComboBox>
+                        
+                        <TextBlock Name="LanguageNoteText" 
+                                   Text="Зміна мови застосовується миттєво" 
+                                   FontSize="12" 
+                                   Foreground="{StaticResource AppTextMutedBrush}"
+                                   FontStyle="Italic"
+                                   Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- SECTION 2: ABOUT APP -->
+                <Border Classes="section-panel">
+                    <StackPanel>
+                        <TextBlock Name="AboutSectionHeader" Classes="section-header" Text="Про додаток"/>
+                        
+                        <!-- App icon and name -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                            <Image Source="/Icons/AppIcon.png" Width="64" Height="64" Margin="0,0,16,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="File Manager" 
+                                           FontSize="20" 
+                                           FontWeight="Bold" 
+                                           Foreground="{StaticResource AccentPurpleBrush}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <TextBlock Name="VersionLabel" Text="Версія: " 
+                                               FontSize="14" 
+                                               Foreground="{StaticResource AppTextMutedBrush}"/>
+                                    <TextBlock Text="1.0.0" 
+                                               FontSize="14" 
+                                               Foreground="{StaticResource AppTextBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                        
+                        <!-- Description -->
+                        <TextBlock Name="AppDescriptionText" 
+                                   Text="Сучасний файловий менеджер для Windows з підтримкою вкладок та розширеними можливостями."
+                                   FontSize="14"
+                                   Foreground="{StaticResource AppTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,16"/>
+                        
+                        <!-- Developer info -->
+                        <Border Background="{StaticResource ActiveTabGradient}" 
+                                CornerRadius="8" 
+                                Padding="16">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Name="DeveloperLabel" Text="Розробник: " 
+                                               FontSize="14" 
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource AccentPurpleBrush}"/>
+                                    <TextBlock Text="Oleh Kurylo" 
+                                               FontSize="14" 
+                                               Foreground="{StaticResource AppTextBrush}"/>
+                                </StackPanel>
+                                <TextBlock Text="© 2026 Insait File Manager. All rights reserved." 
+                                           FontSize="12" 
+                                           Foreground="{StaticResource AppTextMutedBrush}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Close button -->
+                <Button Name="CloseSettingsButton" 
+                        Classes="close-button" 
+                        HorizontalAlignment="Center"
+                        Margin="0,8,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" 
+                                  Width="14" Height="14" Foreground="{StaticResource AccentPurpleBrush}" Margin="0,0,8,0"/>
+                        <TextBlock Name="CloseButtonText" Text="Закрити" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+            </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</Window>

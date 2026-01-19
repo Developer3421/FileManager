@@ -17,6 +17,7 @@ namespace FileManager;
 public partial class MainWindow : Window
 {
     private MainWindowViewModel _viewModel = null!;
+    private readonly LocalizationService _localization;
     
     // Windows Shell32 for context menu
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
@@ -28,14 +29,93 @@ public partial class MainWindow : Window
         InitializeComponent();
         
         _viewModel = new MainWindowViewModel();
+        _localization = LocalizationService.Instance;
         DataContext = _viewModel;
         
         SetupWindowControls();
         SetupNavigationButtons();
         SetupEventHandlers();
+        SetupKeyboardShortcuts();
+        
+        // Subscribe to window closing event to save tabs
+        Closing += OnWindowClosing;
+        
+        // Subscribe to language changes for dynamic UI updates
+        _localization.LanguageChanged += UpdateLocalizedTexts;
         
         // Initial load
         RefreshUI();
+        UpdateLocalizedTexts();
+    }
+    
+    private void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        // Unsubscribe from language changes
+        _localization.LanguageChanged -= UpdateLocalizedTexts;
+        
+        // Save tabs state when window is closing
+        _viewModel.SaveTabs();
+    }
+    
+    private void SetupKeyboardShortcuts()
+    {
+        KeyDown += OnKeyDown;
+    }
+    
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        // P key - open image preview
+        if (e.Key == Key.P)
+        {
+            OpenImagePreview();
+            e.Handled = true;
+        }
+        // Delete key - (future: delete file)
+        else if (e.Key == Key.Delete)
+        {
+            // TODO: Implement delete
+        }
+        // F5 - Refresh
+        else if (e.Key == Key.F5)
+        {
+            _viewModel.Refresh();
+            RefreshUI();
+            e.Handled = true;
+        }
+        // Backspace - Go back
+        else if (e.Key == Key.Back)
+        {
+            _viewModel.GoBack();
+            RefreshUI();
+            e.Handled = true;
+        }
+    }
+    
+    private void OpenImagePreview()
+    {
+        // Check if we have a selected image file
+        if (_viewModel.SelectedItem != null && !_viewModel.SelectedItem.IsDirectory)
+        {
+            if (ImagePreviewWindow.IsImageFile(_viewModel.SelectedItem.FullPath))
+            {
+                var previewWindow = new ImagePreviewWindow(_viewModel.SelectedItem.FullPath);
+                previewWindow.Show();
+                return;
+            }
+        }
+        
+        // If no selected image, find first image in current folder
+        if (!_viewModel.IsThisPcView)
+        {
+            var firstImage = _viewModel.Items.FirstOrDefault(i => 
+                !i.IsDirectory && ImagePreviewWindow.IsImageFile(i.FullPath));
+            
+            if (firstImage != null)
+            {
+                var previewWindow = new ImagePreviewWindow(firstImage.FullPath);
+                previewWindow.Show();
+            }
+        }
     }
     
     private void SetupWindowControls()
@@ -65,6 +145,17 @@ public partial class MainWindow : Window
         var newWindowButton = this.FindControl<Button>("NewWindowButton");
         if (newWindowButton != null)
             newWindowButton.Click += (_, _) => new MainWindow().Show();
+        
+        // Settings button
+        var settingsButton = this.FindControl<Button>("SettingsButton");
+        if (settingsButton != null)
+            settingsButton.Click += OnSettingsButtonClick;
+    }
+    
+    private void OnSettingsButtonClick(object? sender, RoutedEventArgs e)
+    {
+        var settingsWindow = new SettingsWindow();
+        settingsWindow.ShowDialog(this);
     }
     
     private void SetupNavigationButtons()
@@ -135,6 +226,162 @@ public partial class MainWindow : Window
                 _viewModel.SearchText = searchBox.Text ?? string.Empty;
                 RefreshFilesList();
             };
+        }
+        
+        // Setup path bar click-to-edit functionality (like Windows Explorer)
+        SetupPathBarEditing();
+    }
+    
+    private void SetupPathBarEditing()
+    {
+        var pathBarContainer = this.FindControl<Border>("PathBarContainer");
+        var breadcrumbScrollViewer = this.FindControl<ScrollViewer>("BreadcrumbScrollViewer");
+        var breadcrumbPanel = this.FindControl<StackPanel>("BreadcrumbPanel");
+        var pathEditBox = this.FindControl<TextBox>("PathEditBox");
+        
+        if (pathBarContainer == null || breadcrumbScrollViewer == null || pathEditBox == null) return;
+        
+        // Double-click on path bar to enter edit mode (like Windows Explorer)
+        pathBarContainer.DoubleTapped += (_, e) =>
+        {
+            EnterPathEditMode();
+            e.Handled = true;
+        };
+        
+        // Also allow clicking on empty space after breadcrumbs
+        if (breadcrumbScrollViewer != null)
+        {
+            breadcrumbScrollViewer.PointerPressed += (_, e) =>
+            {
+                var point = e.GetCurrentPoint(breadcrumbScrollViewer);
+                if (point.Properties.IsLeftButtonPressed)
+                {
+                    // Check if the click is past the breadcrumb content
+                    if (breadcrumbPanel != null)
+                    {
+                        var panelBounds = breadcrumbPanel.Bounds;
+                        if (point.Position.X > panelBounds.Width + 10)
+                        {
+                            EnterPathEditMode();
+                            e.Handled = true;
+                        }
+                    }
+                }
+            };
+        }
+        
+        // Handle Enter key to navigate to entered path
+        pathEditBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                NavigateToEnteredPath();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                ExitPathEditMode();
+                e.Handled = true;
+            }
+        };
+        
+        // Handle losing focus - exit edit mode
+        pathEditBox.LostFocus += (_, _) =>
+        {
+            ExitPathEditMode();
+        };
+    }
+    
+    private void EnterPathEditMode()
+    {
+        var breadcrumbScrollViewer = this.FindControl<ScrollViewer>("BreadcrumbScrollViewer");
+        var pathEditBox = this.FindControl<TextBox>("PathEditBox");
+        
+        if (breadcrumbScrollViewer == null || pathEditBox == null) return;
+        
+        // Set current path to edit box
+        pathEditBox.Text = _viewModel.IsThisPcView ? "" : _viewModel.CurrentPath;
+        
+        // Switch visibility
+        breadcrumbScrollViewer.IsVisible = false;
+        pathEditBox.IsVisible = true;
+        
+        // Focus and select all
+        pathEditBox.Focus();
+        pathEditBox.SelectAll();
+    }
+    
+    private void ExitPathEditMode()
+    {
+        var breadcrumbScrollViewer = this.FindControl<ScrollViewer>("BreadcrumbScrollViewer");
+        var pathEditBox = this.FindControl<TextBox>("PathEditBox");
+        
+        if (breadcrumbScrollViewer == null || pathEditBox == null) return;
+        
+        // Switch visibility back
+        breadcrumbScrollViewer.IsVisible = true;
+        pathEditBox.IsVisible = false;
+    }
+    
+    private void NavigateToEnteredPath()
+    {
+        var pathEditBox = this.FindControl<TextBox>("PathEditBox");
+        if (pathEditBox == null) return;
+        
+        var enteredPath = pathEditBox.Text?.Trim() ?? "";
+        
+        // Exit edit mode first
+        ExitPathEditMode();
+        
+        // Handle empty path - go to This PC
+        if (string.IsNullOrEmpty(enteredPath))
+        {
+            _viewModel.NavigateToThisPc();
+            RefreshUI();
+            return;
+        }
+        
+        // Handle special paths
+        if (enteredPath.Equals("This PC", StringComparison.OrdinalIgnoreCase) ||
+            enteredPath.Equals("Цей ПК", StringComparison.OrdinalIgnoreCase) ||
+            enteredPath.Equals("Этот компьютер", StringComparison.OrdinalIgnoreCase))
+        {
+            _viewModel.NavigateToThisPc();
+            RefreshUI();
+            return;
+        }
+        
+        // Try to navigate to the path
+        try
+        {
+            // Expand environment variables
+            var expandedPath = Environment.ExpandEnvironmentVariables(enteredPath);
+            
+            // Check if path exists
+            if (System.IO.Directory.Exists(expandedPath))
+            {
+                _viewModel.NavigateTo(expandedPath);
+                RefreshUI();
+            }
+            else if (System.IO.File.Exists(expandedPath))
+            {
+                // If it's a file, navigate to its directory
+                var directory = System.IO.Path.GetDirectoryName(expandedPath);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    _viewModel.NavigateTo(directory);
+                    RefreshUI();
+                }
+            }
+            else
+            {
+                // Path doesn't exist - show error or just ignore
+                System.Diagnostics.Debug.WriteLine($"Path not found: {expandedPath}");
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error navigating to path: {ex.Message}");
         }
     }
     
@@ -301,7 +548,7 @@ public partial class MainWindow : Window
         });
         homeStack.Children.Add(new TextBlock
         {
-            Text = "Цей ПК",
+            Text = _localization["ThisPC"],
             FontSize = 13,
             Foreground = _viewModel.IsThisPcView 
                 ? this.FindResource("AccentPurpleBrush") as IBrush 
@@ -373,7 +620,7 @@ public partial class MainWindow : Window
         // Quick Access Header
         quickAccessPanel.Children.Add(new TextBlock
         {
-            Text = "Швидкий доступ",
+            Text = _localization["QuickAccess"],
             FontSize = 12,
             FontWeight = FontWeight.SemiBold,
             Foreground = this.FindResource("AppTextMutedBrush") as IBrush,
@@ -397,7 +644,7 @@ public partial class MainWindow : Window
         // Drives header
         quickAccessPanel.Children.Add(new TextBlock
         {
-            Text = "Диски",
+            Text = _localization["Drives"],
             FontSize = 12,
             FontWeight = FontWeight.SemiBold,
             Foreground = this.FindResource("AppTextMutedBrush") as IBrush,
@@ -431,7 +678,7 @@ public partial class MainWindow : Window
         
         stack.Children.Add(new TextBlock
         {
-            Text = "Цей ПК",
+            Text = _localization["ThisPC"],
             FontSize = 13,
             Foreground = this.FindResource("AppTextBrush") as IBrush,
             FontWeight = _viewModel.IsThisPcView ? FontWeight.SemiBold : FontWeight.Normal,
@@ -508,9 +755,21 @@ public partial class MainWindow : Window
             });
         }
         
+        // Get localized folder name
+        var localizedName = item.IconType switch
+        {
+            "Desktop" => _localization["Desktop"],
+            "Downloads" => _localization["Downloads"],
+            "Documents" => _localization["Documents"],
+            "Pictures" => _localization["Pictures"],
+            "Music" => _localization["Music"],
+            "Videos" => _localization["Videos"],
+            _ => item.Name
+        };
+        
         stack.Children.Add(new TextBlock
         {
-            Text = item.Name,
+            Text = localizedName,
             FontSize = 13,
             Foreground = this.FindResource("AppTextBrush") as IBrush,
             VerticalAlignment = VerticalAlignment.Center
@@ -741,10 +1000,16 @@ public partial class MainWindow : Window
             });
         }
         
+        // Get localized drive display name
+        var localizedDriveType = _localization[drive.DriveTypeLocalizationKey];
+        var driveDisplayName = drive.HasLabel 
+            ? $"{drive.Label} ({drive.Name})" 
+            : $"{localizedDriveType} ({drive.Name})";
+        
         var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         titleStack.Children.Add(new TextBlock
         {
-            Text = drive.DisplayName,
+            Text = driveDisplayName,
             FontSize = 14,
             FontWeight = FontWeight.SemiBold,
             Foreground = this.FindResource("AppTextBrush") as IBrush
@@ -782,26 +1047,26 @@ public partial class MainWindow : Window
         });
         Grid.SetRow(progressGrid, 1);
         
-        // Space info
+        // Space info - localized
         var spaceStack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
         spaceStack.Children.Add(new TextBlock
         {
-            Text = $"Вільно: {drive.FreeSpaceDisplay}",
+            Text = $"{_localization["FreeSpace"]}: {drive.FreeSpaceDisplay}",
             FontSize = 12,
             Foreground = this.FindResource("AppTextMutedBrush") as IBrush
         });
         spaceStack.Children.Add(new TextBlock
         {
-            Text = $" з {drive.TotalSizeDisplay}",
+            Text = $" {_localization["Of"]} {drive.TotalSizeDisplay}",
             FontSize = 12,
             Foreground = this.FindResource("AppTextMutedBrush") as IBrush
         });
         Grid.SetRow(spaceStack, 2);
         
-        // Percentage
+        // Percentage - localized
         var percentText = new TextBlock
         {
-            Text = $"{drive.UsedPercentage:F0}% використано",
+            Text = $"{drive.UsedPercentage:F0}% {_localization["Used"]}",
             FontSize = 11,
             Foreground = this.FindResource("AppTextMutedBrush") as IBrush,
             Margin = new Thickness(0, 4, 0, 0)
@@ -1192,6 +1457,94 @@ private DateTime _lastClickTime = DateTime.MinValue;
         
         if (forwardButton != null)
             forwardButton.IsEnabled = _viewModel.CanGoForward;
+    }
+    
+    /// <summary>
+    /// Оновлює всі локалізовані тексти в інтерфейсі
+    /// </summary>
+    private void UpdateLocalizedTexts()
+    {
+        // Window title
+        Title = _localization["AppTitle"];
+        
+        // Navigation button tooltips
+        if (this.FindControl<Button>("BackButton") is { } backBtn)
+            ToolTip.SetTip(backBtn, _localization["Back"]);
+        
+        if (this.FindControl<Button>("ForwardButton") is { } forwardBtn)
+            ToolTip.SetTip(forwardBtn, _localization["Forward"]);
+        
+        if (this.FindControl<Button>("UpButton") is { } upBtn)
+            ToolTip.SetTip(upBtn, _localization["Up"]);
+        
+        if (this.FindControl<Button>("RefreshButton") is { } refreshBtn)
+            ToolTip.SetTip(refreshBtn, _localization["Refresh"]);
+        
+        // Tab buttons tooltips
+        if (this.FindControl<Button>("AddTabButton") is { } addTabBtn)
+            ToolTip.SetTip(addTabBtn, _localization["NewTab"]);
+        
+        if (this.FindControl<Button>("NewWindowButton") is { } newWinBtn)
+            ToolTip.SetTip(newWinBtn, _localization["NewWindow"]);
+        
+        // Settings button tooltip
+        if (this.FindControl<Button>("SettingsButton") is { } settingsBtn)
+            ToolTip.SetTip(settingsBtn, _localization["Settings"]);
+        
+        // View mode button tooltips
+        if (this.FindControl<Button>("ListViewButton") is { } listBtn)
+            ToolTip.SetTip(listBtn, _localization["ListView"]);
+        
+        if (this.FindControl<Button>("GridViewButton") is { } gridBtn)
+            ToolTip.SetTip(gridBtn, _localization["GridView"]);
+        
+        // Search placeholder
+        if (this.FindControl<TextBox>("SearchBox") is { } searchBox)
+            searchBox.Watermark = _localization["SearchPlaceholder"];
+        
+        // This PC view header
+        if (this.FindControl<TextBlock>("ThisPcHeader") is { } thisPcHeader)
+            thisPcHeader.Text = _localization["ThisPC"];
+        
+        // Devices and drives header
+        if (this.FindControl<TextBlock>("DevicesAndDrivesHeader") is { } devicesHeader)
+            devicesHeader.Text = _localization["DevicesAndDrives"];
+        
+        // Column headers
+        if (this.FindControl<TextBlock>("NameColumnHeader") is { } nameCol)
+            nameCol.Text = _localization["Name"];
+        
+        if (this.FindControl<TextBlock>("SizeColumnHeader") is { } sizeCol)
+            sizeCol.Text = _localization["Size"];
+        
+        if (this.FindControl<TextBlock>("DateColumnHeader") is { } dateCol)
+            dateCol.Text = _localization["DateModified"];
+        
+        // Empty folder messages
+        if (this.FindControl<TextBlock>("EmptyFolderText") is { } emptyText)
+            emptyText.Text = _localization["EmptyFolder"];
+        
+        if (this.FindControl<TextBlock>("EmptyFolderHint") is { } emptyHint)
+            emptyHint.Text = _localization["DragFilesHere"];
+        
+        // Status bar ready text
+        if (this.FindControl<TextBlock>("ReadyText") is { } readyText)
+            readyText.Text = _localization["Ready"];
+        
+        // Refresh breadcrumbs to update "This PC" text
+        RefreshBreadcrumbs();
+        
+        // Refresh quick access to update folder names
+        RefreshQuickAccess();
+        
+        // Refresh status bar with localized text
+        RefreshStatusBar();
+        
+        // Refresh tabs to update "This PC" titles
+        RefreshTabs();
+        
+        // Refresh This PC view to update drive names with localized types
+        RefreshThisPcView();
     }
 }
 
